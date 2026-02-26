@@ -10,47 +10,40 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fatih/color"
 	flag "github.com/spf13/pflag"
 )
 
-var ansiColors = []string{
-	"\033[38;5;204m",
-	"\033[38;5;114m",
-	"\033[38;5;215m",
-	"\033[38;5;117m",
-	"\033[38;5;183m",
-	"\033[38;5;180m",
-	"\033[38;5;109m",
-	"\033[38;5;217m",
-	"\033[38;5;150m",
-	"\033[38;5;146m",
+var keyColors = []*color.Color{
+	color.RGB(255, 51, 102),
+	color.RGB(102, 204, 102),
+	color.RGB(255, 153, 51),
+	color.RGB(102, 204, 255),
+	color.RGB(204, 153, 255),
+	color.RGB(204, 153, 102),
+	color.RGB(102, 153, 153),
+	color.RGB(255, 153, 153),
+	color.RGB(153, 204, 102),
+	color.RGB(153, 153, 204),
 }
 
-const (
-	ansiReset   = "\033[0m"
-	ansiBold    = "\033[1m"
-	ansiDim     = "\033[2m"
-	ansiRed     = "\033[31m"
-	ansiGreen   = "\033[32m"
-	ansiYellow  = "\033[33m"
-	ansiBlue    = "\033[34m"
-	ansiMagenta = "\033[35m"
-	ansiCyan    = "\033[36m"
-	ansiWhite   = "\033[37m"
+var (
+	dimStyle  = color.New(color.Faint)
+	boldStyle = color.New(color.Bold)
 )
 
 var levelStyles = map[string]struct {
 	tag   string
-	color string
+	style *color.Color
 }{
-	"trace":   {"TRC", ansiMagenta},
-	"debug":   {"DBG", ansiBlue},
-	"info":    {"INF", ansiGreen},
-	"warn":    {"WRN", ansiYellow},
-	"warning": {"WRN", ansiYellow},
-	"error":   {"ERR", ansiRed},
-	"fatal":   {"FTL", ansiBold + ansiRed},
-	"panic":   {"PNC", ansiBold + ansiRed},
+	"trace":   {"TRC", color.New(color.FgMagenta)},
+	"debug":   {"DBG", color.New(color.FgBlue)},
+	"info":    {"INF", color.New(color.FgGreen)},
+	"warn":    {"WRN", color.New(color.FgYellow)},
+	"warning": {"WRN", color.New(color.FgYellow)},
+	"error":   {"ERR", color.New(color.FgRed)},
+	"fatal":   {"FTL", color.New(color.Bold, color.FgRed)},
+	"panic":   {"PNC", color.New(color.Bold, color.FgRed)},
 }
 
 var tsFormats = []string{
@@ -132,9 +125,7 @@ func processLine(line string, cfg *config) string {
 	var b strings.Builder
 
 	if tsRaw, ok := obj[cfg.tsField]; ok {
-		b.WriteString(ansiDim)
-		b.WriteString(formatTimestamp(tsRaw, cfg.tsFormat))
-		b.WriteString(ansiReset)
+		b.WriteString(dimStyle.Sprint(formatTimestamp(tsRaw, cfg.tsFormat)))
 		b.WriteByte(' ')
 	}
 
@@ -144,9 +135,7 @@ func processLine(line string, cfg *config) string {
 	}
 
 	if msgRaw, ok := obj[cfg.msgField]; ok {
-		b.WriteString(ansiBold)
-		b.WriteString(fmt.Sprint(msgRaw))
-		b.WriteString(ansiReset)
+		b.WriteString(boldStyle.Sprint(fmt.Sprint(msgRaw)))
 	}
 
 	skip := map[string]struct{}{
@@ -195,7 +184,7 @@ func formatTimestamp(raw any, outFormat string) string {
 func formatLevel(level string) string {
 	lower := strings.ToLower(level)
 	if style, ok := levelStyles[lower]; ok {
-		return style.color + "[" + style.tag + "]" + ansiReset
+		return style.style.Sprint("[" + style.tag + "]")
 	}
 	return "[" + strings.ToUpper(level) + "]"
 }
@@ -228,16 +217,16 @@ func flatten(obj map[string]any, prefix string, skip map[string]struct{}, pairs 
 		case map[string]any:
 			flatten(val, fullKey, skip, pairs)
 		default:
-			*pairs = append(*pairs, colorForKey(fullKey)+fullKey+ansiReset+"="+formatScalar(obj[k]))
+			c := colorForKey(fullKey)
+			*pairs = append(*pairs, c.Sprint(fullKey)+"="+formatScalar(obj[k]))
 		}
 	}
 }
 
-func colorForKey(key string) string {
+func colorForKey(key string) *color.Color {
 	h := fnv.New32a()
 	h.Write([]byte(key))
-	idx := h.Sum32() % uint32(len(ansiColors))
-	return ansiColors[idx]
+	return keyColors[h.Sum32()%uint32(len(keyColors))]
 }
 
 func formatScalar(v any) string {
