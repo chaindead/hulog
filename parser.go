@@ -2,6 +2,9 @@ package main
 
 import (
 	"fmt"
+	"maps"
+	"slices"
+	"sort"
 	"strings"
 
 	"github.com/fatih/color"
@@ -48,7 +51,11 @@ func processLine(line string, cfg *config, formatTime func(string) string) strin
 		b.WriteString(boldStyle.Sprint(msg))
 	}
 
-	for key, val := range keys {
+	keySlice := slices.Collect(maps.Keys(keys))
+	sort.Strings(keySlice)
+
+	for _, key := range keySlice {
+		val := keys[key]
 		_, _ = fmt.Fprintf(&b, " %s=%s", coloredKey(key), val)
 	}
 
